@@ -1,0 +1,169 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+datasource db {
+  provider = "postgresql"
+}
+
+enum Role {
+        CUSTOMER
+        TECHNICIAN 
+        ADMIN 
+          }
+enum Approval {
+      PENDING 
+      APPROVED
+      REJECTED 
+      SUSPENDED 
+         }
+enum Urgency { 
+       LOW 
+       MEDIUM 
+       HIGH 
+         }
+enum JobStatus { 
+     PENDING
+     ACCEPTED
+     DECLINED 
+     EXPIRED 
+     IN_PROGRESS
+     COMPLETED 
+     CANCELLED
+        }
+enum ComplaintStatus { 
+    OPEN 
+    RESOLVED 
+    REJECTED
+    }
+
+model User {
+  id            String   @id @default(cuid())
+  name          String
+  email         String   @unique
+  phone         String
+  passwordHash  String
+  role          Role     @default(CUSTOMER)
+  isActive      Boolean  @default(true)
+  tokenVersion  Int      @default(0)
+  createdAt     DateTime @default(now())
+  profile       TechnicianProfile?
+  requests      ServiceRequest[]
+  messages      Message[]
+  notifications Notification[]
+  complaints    Complaint[]
+  resets        PasswordReset[]
+}
+
+model PasswordReset {
+  id        String    @id @default(cuid())
+  tokenHash String    @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  userId    String
+  user      User      @relation(fields: [userId], references: [id])
+}
+
+model TechnicianProfile {
+  id          String            @id @default(cuid())
+  userId      String            @unique
+  user        User              @relation(fields: [userId], references: [id])
+  bio         String?
+  area        String
+  latitude    Float?
+  longitude   Float?
+  yearsExp    Int               @default(0)
+  minPrice    Decimal?          @db.Decimal(10, 2)
+  maxPrice    Decimal?          @db.Decimal(10, 2)
+  isAvailable Boolean           @default(true)
+  proofFile   String?
+  reviewNote  String?
+  approval    Approval          @default(PENDING)
+  skills      ServiceCategory[]
+  bookings    Booking[]
+}
+
+model ServiceCategory {
+  id          String              @id @default(cuid())
+  name        String              @unique
+  technicians TechnicianProfile[]
+  requests    ServiceRequest[]
+}
+
+model ServiceRequest {
+  id          String           @id @default(cuid())
+  customerId  String
+  customer    User             @relation(fields: [customerId], references: [id])
+  categoryId  String?
+  category    ServiceCategory? @relation(fields: [categoryId], references: [id])
+  description String
+  address     String
+  latitude    Float?
+  longitude   Float?
+  preferredAt DateTime
+  photoFile String?
+  urgency     Urgency          @default(MEDIUM)
+  aiConsent   Boolean          @default(false)
+  createdAt   DateTime         @default(now())
+  bookings    Booking[]
+}
+
+model Booking {
+  id           String            @id @default(cuid())
+  requestId    String
+  request      ServiceRequest    @relation(fields: [requestId], references: [id])
+  technicianId String
+  technician   TechnicianProfile @relation(fields: [technicianId], references: [id])
+  status       JobStatus         @default(PENDING)
+  startsAt     DateTime
+  endsAt       DateTime
+  agreedPrice  Decimal?          @db.Decimal(10, 2)
+  cancelReason String?
+  confirmedAt  DateTime?
+  createdAt    DateTime          @default(now())
+  review       Review?
+  messages     Message[]
+  complaints   Complaint[]
+  @@index([technicianId, startsAt])
+}
+
+model Review {
+  id        String   @id @default(cuid())
+  bookingId String   @unique
+  booking   Booking  @relation(fields: [bookingId], references: [id])
+  rating    Int
+  comment   String?
+  flagged   Boolean  @default(false)
+  createdAt DateTime @default(now())
+}
+
+model Complaint {
+  id         String          @id @default(cuid())
+  bookingId  String
+  booking    Booking         @relation(fields: [bookingId], references: [id])
+  authorId   String
+  author     User            @relation(fields: [authorId], references: [id])
+  text       String
+  status     ComplaintStatus @default(OPEN)
+  resolution String?
+  createdAt  DateTime        @default(now())
+}
+
+model Message {
+  id        String   @id @default(cuid())
+  bookingId String
+  booking   Booking  @relation(fields: [bookingId], references: [id])
+  senderId  String
+  sender    User     @relation(fields: [senderId], references: [id])
+  text      String
+  createdAt DateTime @default(now())
+}
+
+model Notification {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id])
+  text      String
+  read      Boolean  @default(false)
+  createdAt DateTime @default(now())
+}
